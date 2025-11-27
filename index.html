@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Swiggy Instamart - QA Validation Mode</title>
+    <style>
+        /* --- CSS Styles --- */
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background-color: #f4f4f5; color: #333; }
+        
+        /* Header */
+        header { background-color: #fc8019; padding: 15px 20px; color: white; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .logo { font-size: 24px; font-weight: bold; cursor: pointer; }
+        .search-container { flex-grow: 1; margin: 0 20px; max-width: 500px; }
+        #search-input { width: 100%; padding: 10px; border-radius: 8px; border: none; outline: none; }
+        .cart-btn-header { font-weight: bold; background: white; color: #fc8019; padding: 10px 20px; border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+
+        /* Views */
+        #shop-view { display: block; }
+        #checkout-view { display: none; padding: 20px; max-width: 800px; margin: 20px auto; background: white; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+
+        /* Product Grid */
+        .filters { padding: 15px 20px; background: white; display: flex; gap: 10px; overflow-x: auto; border-bottom: 1px solid #e0e0e0; }
+        .filter-btn { padding: 8px 16px; border: 1px solid #d4d5d9; border-radius: 20px; background: white; cursor: pointer; font-size: 14px; transition: 0.2s; white-space: nowrap; }
+        .filter-btn.active { background-color: #333; color: white; border-color: #333; }
+        .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 20px; padding: 20px; }
+        .product-card { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); text-align: center; }
+        .product-img { font-size: 50px; margin-bottom: 10px; }
+        .add-btn { background-color: white; color: #60b246; border: 1px solid #60b246; padding: 8px 25px; border-radius: 5px; font-weight: bold; cursor: pointer; width: 100%; }
+        .qty-control { display: flex; align-items: center; justify-content: space-between; background: #60b246; border-radius: 5px; color: white; padding: 5px; }
+        .qty-btn { background: none; border: none; color: white; font-size: 18px; font-weight: bold; cursor: pointer; width: 30px; }
+        
+        /* Checkout Forms */
+        .checkout-step { margin-bottom: 30px; padding-bottom: 20px; border-bottom: 1px solid #eee; }
+        .form-group { margin-bottom: 15px; }
+        .form-label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 14px; }
+        .form-input { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        .form-input.error-border { border-color: red; background-color: #fff0f0; }
+        .form-input.success-border { border-color: green; background-color: #f0fff0; }
+        
+        .error-text { color: red; font-size: 13px; margin-top: 5px; display: none; }
+        .action-btn { width: 100%; padding: 15px; background-color: #fc8019; color: white; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .action-btn:disabled { background-color: #ccc; cursor: not-allowed; }
+        
+        .back-to-shop { color: #fc8019; cursor: pointer; text-decoration: underline; margin-bottom: 20px; display: block; }
+        .empty-cart-msg { text-align: center; padding: 40px; color: #777; font-size: 18px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo" onclick="showShopView()">Instamart QA</div>
+    <div class="search-container" id="search-bar-container">
+        <input type="text" id="search-input" placeholder="Search products...">
+    </div>
+    <div class="cart-btn-header" onclick="showCheckoutView()">
+        🛒 Cart: <span id="header-cart-count">0</span>
+    </div>
+</header>
+
+<div id="shop-view">
+    <div class="filters">
+        <button class="filter-btn active" onclick="filterProducts('All', this)">All</button>
+        <button class="filter-btn" onclick="filterProducts('Dairy', this)">Dairy</button>
+        <button class="filter-btn" onclick="filterProducts('Snacks', this)">Snacks</button>
+        <button class="filter-btn" onclick="filterProducts('Electronics', this)">Electronics</button>
+        <button class="filter-btn" onclick="filterProducts('Toys', this)">Toys</button>
+        <button class="filter-btn" onclick="filterProducts('Clothes', this)">Clothes</button>
+    </div>
+    <div class="product-grid" id="product-list"></div>
+</div>
+
+<div id="checkout-view">
+    <span class="back-to-shop" onclick="showShopView()">← Back to Adding Products</span>
+    <h2>Checkout Process</h2>
+
+    <div class="checkout-step">
+        <h3>1. Cart Summary</h3>
+        <div id="checkout-cart-items"></div>
+        <div id="cart-total-container" style="text-align: right; display:none;">
+            <h4>Total To Pay: <span id="checkout-total">₹0</span></h4>
+        </div>
+    </div>
+
+    <div id="delivery-section" class="checkout-step" style="display:none;">
+        <h3>2. Delivery Details</h3>
+        
+        <div class="form-group">
+            <label class="form-label">Delivery Address</label>
+            <textarea class="form-input" id="address-input" rows="3" placeholder="Flat No, Building, Street..."></textarea>
+            <div class="error-text" id="address-error"></div>
+            <small style="color:#777; font-size:11px;">Rules: 10-250 chars. No special symbols like ^ & * %</small>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Pincode</label>
+            <input type="text" class="form-input" id="pincode-input" placeholder="Ex: 522213" maxlength="7">
+            <div class="error-text" id="pincode-error"></div>
+            <small style="color:#777; font-size:11px;">Rules: Must be 6 digits. Only '522213' is serviceable.</small>
+        </div>
+
+        <button class="action-btn" id="validate-btn" onclick="validateDeliveryDetails()">Validate Address & Proceed</button>
+    </div>
+
+    <div id="slot-section" class="checkout-step" style="display:none;">
+        <h3>3. Select Delivery Slot</h3>
+        <select class="form-input" id="slot-select">
+            <option value="">-- Select Slot --</option>
+            <option value="Today">Today (within 45 mins)</option>
+            <option value="Tomorrow">Tomorrow Morning</option>
+            <option value="Later">Later (Not Available)</option>
+        </select>
+        <div class="error-text" id="slot-error"></div>
+        <button class="action-btn" onclick="proceedToPayment()">Proceed to Pay</button>
+    </div>
+
+    <div id="payment-section" class="checkout-step" style="display:none;">
+        <h3>4. Payment</h3>
+        <p>Amount to Pay: <strong id="payment-amount"></strong></p>
+        <button class="action-btn" style="background:#60b246;" onclick="makePayment()">MAKE PAYMENT</button>
+    </div>
+</div>
+
+<script>
+    // --- DATA ---
+    const products = [
+        { id: 1, name: "Amul Milk", category: "Dairy", price: 30, icon: "🥛" },
+        { id: 3, name: "Lays Chips", category: "Snacks", price: 20, icon: "🥔" },
+        { id: 5, name: "Tomato (1kg)", category: "Vegetables", price: 60, icon: "🍅" },
+        { id: 9, name: "Earbuds", category: "Electronics", price: 2500, icon: "🎧" },
+        { id: 10, name: "USB Cable", category: "Electronics", price: 350, icon: "🔌" },
+        { id: 11, name: "Lego Set", category: "Toys", price: 1200, icon: "🧱" },
+        { id: 12, name: "T-Shirt", category: "Clothes", price: 499, icon: "👕" },
+    ];
+
+    let cart = {};
+    const SERVICEABLE_PINCODE = "522213";
+    const MAX_QTY = 5;
+
+    // --- NAVIGATION ---
+    function showShopView() {
+        document.getElementById('shop-view').style.display = 'block';
+        document.getElementById('checkout-view').style.display = 'none';
+        document.getElementById('search-bar-container').style.visibility = 'visible';
+    }
+
+    function showCheckoutView() {
+        document.getElementById('shop-view').style.display = 'none';
+        document.getElementById('checkout-view').style.display = 'block';
+        document.getElementById('search-bar-container').style.visibility = 'hidden';
+        renderCheckoutCart();
+    }
+
+    // --- SHOP LOGIC ---
+    function renderProducts(items) {
+        const grid = document.getElementById("product-list");
+        grid.innerHTML = "";
+        items.forEach(p => {
+            const qty = cart[p.id] || 0;
+            grid.innerHTML += `
+                <div class="product-card">
+                    <div class="product-img">${p.icon}</div>
+                    <div style="font-size:12px;color:#777">${p.category}</div>
+                    <strong>${p.name}</strong><br><span>₹${p.price}</span><br><br>
+                    ${qty === 0 ? `<button class="add-btn" onclick="updateCart(${p.id}, 1)">ADD</button>` :
+                    `<div class="qty-control"><button class="qty-btn" onclick="updateCart(${p.id}, -1)">-</button><span>${qty}</span><button class="qty-btn" onclick="updateCart(${p.id}, 1)">+</button></div>`}
+                </div>`;
+        });
+    }
+
+    function updateCart(id, change) {
+        const currentQty = cart[id] || 0;
+        const newQty = currentQty + change;
+        if (newQty > MAX_QTY) { alert(`Max limit is ${MAX_QTY}`); return; }
+        cart[id] = newQty;
+        if (cart[id] <= 0) delete cart[id];
+        
+        refreshShopUI();
+        updateHeaderCartCount();
+        if(document.getElementById('checkout-view').style.display === 'block') {
+            renderCheckoutCart(); // Live update if in checkout
+        }
+    }
+
+    function refreshShopUI() {
+        const activeCategory = document.querySelector('.filter-btn.active').innerText;
+        const searchTerm = document.getElementById('search-input').value.toLowerCase();
+        let filtered = products;
+        if(activeCategory !== 'All') filtered = filtered.filter(p => p.category === activeCategory);
+        if(searchTerm) filtered = filtered.filter(p => p.name.toLowerCase().includes(searchTerm));
+        renderProducts(filtered);
+    }
+
+    function filterProducts(cat, btn) {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        refreshShopUI();
+    }
+    document.getElementById("search-input").addEventListener("input", refreshShopUI);
+    
+    function updateHeaderCartCount() {
+        document.getElementById('header-cart-count').innerText = Object.values(cart).reduce((a, b) => a + b, 0);
+    }
+
+    // --- CHECKOUT LOGIC (VALIDATIONS) ---
+
+    function renderCheckoutCart() {
+        const container = document.getElementById('checkout-cart-items');
+        const deliverySection = document.getElementById('delivery-section');
+        const totalContainer = document.getElementById('cart-total-container');
+        
+        container.innerHTML = '';
+        let total = 0;
+
+        // CHECK: Is Cart Empty?
+        if (Object.keys(cart).length === 0) {
+            container.innerHTML = `<div class="empty-cart-msg">Your cart is empty. Add items to proceed.</div>`;
+            deliverySection.style.display = 'none'; // Block Next Steps
+            totalContainer.style.display = 'none';
+            resetForms();
+            return;
+        }
+
+        // If items exist, show Delivery Section
+        deliverySection.style.display = 'block';
+        totalContainer.style.display = 'block';
+
+        Object.keys(cart).forEach(id => {
+            const p = products.find(prod => prod.id == id);
+            total += p.price * cart[id];
+            container.innerHTML += `
+                <div style="display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px dotted #ccc;">
+                    <span>${p.name} x ${cart[id]}</span>
+                    <strong>₹${p.price * cart[id]}</strong>
+                </div>`;
+        });
+        document.getElementById('checkout-total').innerText = "₹" + total;
+        document.getElementById('payment-amount').innerText = "₹" + total;
+    }
+
+    function validateDeliveryDetails() {
+        let isValid = true;
+
+        // 1. ADDRESS VALIDATION
+        const address = document.getElementById('address-input').value.trim();
+        const addrError = document.getElementById('address-error');
+        const addrField = document.getElementById('address-input');
+        
+        // Reset styles
+        addrField.classList.remove('error-border', 'success-border');
+        addrError.style.display = 'none';
+
+        // Invalid Characters Regex (Checking for ^ & * %)
+        const invalidChars = /[\^&*%]/;
+
+        if (address.length === 0) {
+            setError(addrField, addrError, "Address cannot be empty.");
+            isValid = false;
+        } else if (address.length < 10) {
+            setError(addrField, addrError, "Address too short (Min 10 chars).");
+            isValid = false;
+        } else if (address.length > 250) {
+            setError(addrField, addrError, "Address too long (Max 250 chars).");
+            isValid = false;
+        } else if (invalidChars.test(address)) {
+            setError(addrField, addrError, "Address contains invalid symbols (^ & * %).");
+            isValid = false;
+        } else {
+            setSuccess(addrField);
+        }
+
+        // 2. PINCODE VALIDATION
+        const pincode = document.getElementById('pincode-input').value.trim();
+        const pinError = document.getElementById('pincode-error');
+        const pinField = document.getElementById('pincode-input');
+
+        pinField.classList.remove('error-border', 'success-border');
+        pinError.style.display = 'none';
+
+        // Check if numeric and length is 6
+        const isNumeric = /^\d+$/.test(pincode);
+
+        if (pincode.length !== 6 || !isNumeric) {
+            setError(pinField, pinError, "Invalid Pincode format (Must be 6 digits, numeric).");
+            isValid = false;
+        } else if (pincode !== SERVICEABLE_PINCODE) {
+            setError(pinField, pinError, `Pincode ${pincode} is not serviceable. (Only 522213 allowed)`);
+            isValid = false;
+        } else {
+            setSuccess(pinField);
+        }
+
+        // IF ALL VALID
+        if (isValid) {
+            document.getElementById('slot-section').style.display = 'block';
+            document.getElementById('validate-btn').innerText = "Address Verified ✓";
+            document.getElementById('validate-btn').disabled = true;
+        } else {
+            document.getElementById('slot-section').style.display = 'none';
+        }
+    }
+
+    function proceedToPayment() {
+        const slot = document.getElementById('slot-select').value;
+        const errorDiv = document.getElementById('slot-error');
+        
+        if (slot === 'Today' || slot === 'Tomorrow') {
+            errorDiv.style.display = 'none';
+            document.getElementById('payment-section').style.display = 'block';
+        } else {
+            errorDiv.style.display = 'block';
+            errorDiv.innerText = "Sorry, delivery not available for this slot.";
+            document.getElementById('payment-section').style.display = 'none';
+        }
+    }
+
+    function makePayment() {
+        if(confirm("Simulate Payment Success?\nOK = Success\nCancel = Fail")) {
+            alert("Order Placed Successfully!");
+            cart = {};
+            updateHeaderCartCount();
+            resetForms();
+            showShopView();
+        } else {
+            alert("Payment Failed. Try again.");
+        }
+    }
+
+    // Helpers
+    function setError(input, errorDiv, msg) {
+        input.classList.add('error-border');
+        errorDiv.innerText = msg;
+        errorDiv.style.display = 'block';
+    }
+    function setSuccess(input) {
+        input.classList.add('success-border');
+    }
+    function resetForms() {
+        document.getElementById('address-input').value = '';
+        document.getElementById('pincode-input').value = '';
+        document.getElementById('slot-select').value = '';
+        document.getElementById('address-input').classList.remove('success-border', 'error-border');
+        document.getElementById('pincode-input').classList.remove('success-border', 'error-border');
+        document.getElementById('validate-btn').disabled = false;
+        document.getElementById('validate-btn').innerText = "Validate Address & Proceed";
+        document.getElementById('slot-section').style.display = 'none';
+        document.getElementById('payment-section').style.display = 'none';
+    }
+
+    // Init
+    renderProducts(products);
+</script>
+
+</body>
+</html>
